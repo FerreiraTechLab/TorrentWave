@@ -22,6 +22,7 @@ void main() {
       engine: engine,
       store: SessionStore(dir),
       defaultSavePath: '/downloads',
+      onWifi: true,
     );
   });
   tearDown(() => dir.deleteSync(recursive: true));
@@ -76,6 +77,23 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Baixando'));
     await tester.pump();
     expect(find.text('Debian'), findsNothing);
+  });
+
+  testWidgets('avisa que aguarda Wi-Fi e libera nas configurações', (
+    tester,
+  ) async {
+    addDebian();
+    controller.setOnWifi(false);
+    await pump(tester, const Size(360, 740));
+    expect(find.textContaining('Aguardando Wi-Fi'), findsOneWidget);
+    await tester.tap(find.byTooltip('Configurações'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Baixar só no Wi-Fi'));
+    await tester.pump();
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(controller.wifiOnly, isFalse);
+    expect(find.textContaining('Aguardando Wi-Fi'), findsNothing);
   });
 
   testWidgets('link inválido mostra o erro sem fechar', (tester) async {

@@ -20,7 +20,13 @@ import android.util.Log
  * bloqueio que impede a CPU de dormir. Tudo roda na thread principal.
  */
 class TransferService : Service() {
-    data class Status(val title: String, val text: String, val progress: Int)
+    /** [waiting]: há downloads, mas parados à espera de Wi-Fi. */
+    data class Status(
+        val title: String,
+        val text: String,
+        val progress: Int,
+        val waiting: Boolean,
+    )
 
     private lateinit var wakeLock: PowerManager.WakeLock
 
@@ -29,7 +35,8 @@ class TransferService : Service() {
         instance = this
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TorrentWave:downloads")
-        wakeLock.acquire()
+        wakeLock.setReferenceCounted(false)
+        updateWakeLock()
         enterForeground()
     }
 
@@ -88,6 +95,11 @@ class TransferService : Service() {
         }
     }
 
+    /** Esperando Wi-Fi não há o que fazer: deixa a CPU dormir. */
+    private fun updateWakeLock() {
+        if (status?.waiting == false) wakeLock.acquire() else wakeLock.release()
+    }
+
     private fun finish() {
         status = null
         instance = null
@@ -98,7 +110,7 @@ class TransferService : Service() {
     }
 
     private fun notification(): Notification {
-        val current = status ?: Status("TorrentWave", "", -1)
+        val current = status ?: Status("TorrentWave", "", -1, waiting = false)
         val pause = PendingIntent.getService(
             this,
             0,
@@ -150,6 +162,7 @@ class TransferService : Service() {
         fun update(context: Context, newStatus: Status): Boolean {
             status = newStatus
             instance?.let {
+                it.updateWakeLock()
                 it.notificationManager().notify(ONGOING_ID, it.notification())
                 return true
             }

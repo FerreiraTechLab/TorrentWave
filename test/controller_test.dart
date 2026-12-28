@@ -13,12 +13,13 @@ void main() {
   late Directory dir;
   late FakeEngine engine;
 
-  TorrentController open() {
+  TorrentController open({bool? onWifi}) {
     engine = FakeEngine();
     return TorrentController(
       engine: engine,
       store: SessionStore(dir),
       defaultSavePath: '/downloads',
+      onWifi: onWifi,
     );
   }
 
@@ -79,6 +80,31 @@ void main() {
     );
     c.refresh();
     expect(c.store.loadResume('abc'), isNotNull);
+  });
+
+  test('só no Wi-Fi: bloqueia antes de abrir e volta sozinho', () {
+    open(onWifi: true)
+      ..addTorrentBytes(torrent('abc|Debian'))
+      ..close();
+    final c = open(onWifi: false);
+    expect(engine.network, [(false, 0)]);
+    expect(c.waitingForWifi, isTrue);
+    expect(c.items.single.paused, isFalse);
+    c.setOnWifi(true);
+    expect(engine.network.last.$1, isTrue);
+    c.setOnWifi(false);
+    expect(engine.network.last.$1, isFalse);
+    c.setWifiOnly(false);
+    expect(engine.network.last.$1, isTrue);
+    c.close();
+    expect(open(onWifi: false).waitingForWifi, isFalse);
+  });
+
+  test('sem distinção de rede, a opção não bloqueia nada', () {
+    final c = open();
+    expect(c.wifiOnly, isTrue);
+    expect(c.canChooseWifiOnly, isFalse);
+    expect(c.waitingForWifi, isFalse);
   });
 
   test('recusa duplicado sem perder o original', () {

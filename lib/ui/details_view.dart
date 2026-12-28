@@ -33,7 +33,10 @@ class DetailsView extends StatelessWidget {
           Text(item.error, style: TextStyle(color: theme.colorScheme.error)),
           const SizedBox(height: 12),
         ],
-        _Info('Situação', statusLabel(item)),
+        _Info(
+          'Situação',
+          statusLabel(item, waitingForWifi: controller.waitingForWifi),
+        ),
         _Info('Progresso', formatPercent(s.progress)),
         _Info('Tamanho', s.wanted > 0 ? formatBytes(s.wanted) : '—'),
         _Info('Peers', '${s.peers} (${s.seeds} seeds)'),

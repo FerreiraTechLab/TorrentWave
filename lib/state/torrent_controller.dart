@@ -36,8 +36,11 @@ class TorrentController extends ChangeNotifier {
     required this.engine,
     required this.store,
     required this.defaultSavePath,
+    this._onWifi,
   }) {
     _state = store.load();
+    // Antes de abrir os torrents, para nada escapar pelos dados móveis.
+    engine.setNetworkEnabled(!waitingForWifi);
     engine.setLimits(
       download: _state.downloadLimit,
       upload: _state.uploadLimit,
@@ -56,6 +59,9 @@ class TorrentController extends ChangeNotifier {
   final SessionStore store;
   final String defaultSavePath;
 
+  /// `null` em plataformas que não distinguem Wi-Fi de dados móveis.
+  bool? _onWifi;
+
   late final SavedState _state;
   final _items = <TorrentItem>[];
   Timer? _timer;
@@ -66,6 +72,9 @@ class TorrentController extends ChangeNotifier {
   String get savePath => _state.savePath ?? defaultSavePath;
   int get downloadLimit => _state.downloadLimit;
   int get uploadLimit => _state.uploadLimit;
+  bool get canChooseWifiOnly => _onWifi != null;
+  bool get wifiOnly => _state.wifiOnly;
+  bool get waitingForWifi => _state.wifiOnly && _onWifi == false;
   int get totalDownloadRate =>
       _items.fold(0, (sum, i) => sum + i.snapshot.downloadRate);
   int get totalUploadRate =>
@@ -199,6 +208,23 @@ class TorrentController extends ChangeNotifier {
       ..uploadLimit = upload;
     store.save(_state);
     notifyListeners();
+  }
+
+  void setWifiOnly(bool value) {
+    _state.wifiOnly = value;
+    store.save(_state);
+    _applyNetwork();
+  }
+
+  void setOnWifi(bool value) {
+    _onWifi = value;
+    _applyNetwork();
+  }
+
+  void _applyNetwork() {
+    if (_closed) return;
+    engine.setNetworkEnabled(!waitingForWifi);
+    refresh();
   }
 
   void refresh() {

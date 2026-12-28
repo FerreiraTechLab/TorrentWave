@@ -28,9 +28,10 @@ String formatEta(Duration eta) {
   return '${eta.inSeconds} s';
 }
 
-String statusLabel(TorrentItem item) {
+String statusLabel(TorrentItem item, {required bool waitingForWifi}) {
   if (item.error.isNotEmpty) return 'Erro';
   if (item.paused) return item.snapshot.isComplete ? 'Concluído' : 'Pausado';
+  if (waitingForWifi) return 'Aguardando Wi-Fi';
   return switch (item.snapshot.phase) {
     TorrentPhase.checking => 'Verificando',
     TorrentPhase.metadata => 'Buscando metadados',

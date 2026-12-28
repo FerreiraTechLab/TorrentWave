@@ -116,5 +116,8 @@ abstract interface class TorrentEngine {
   /// Limites globais em bytes por segundo; 0 significa sem limite.
   void setLimits({required int download, required int upload});
 
+  /// Suspende ou retoma todo o tráfego, sem mexer na pausa de cada torrent.
+  void setNetworkEnabled(bool enabled);
+
   void close();
 }

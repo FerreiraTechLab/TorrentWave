@@ -16,10 +16,14 @@ Future<void> main() async {
   try {
     final support = await getApplicationSupportDirectory();
     final downloads = await _defaultDownloads();
+    final onWifi = Platform.isAndroid
+        ? await BackgroundTransfers.watchWifi()
+        : null;
     final controller = TorrentController(
       engine: LibtorrentEngine(),
       store: SessionStore(support),
       defaultSavePath: downloads,
+      onWifi: onWifi,
     )..start();
     if (Platform.isAndroid) BackgroundTransfers(controller);
     runApp(TorrentWaveApp(controller: controller));

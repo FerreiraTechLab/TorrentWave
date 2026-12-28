@@ -139,6 +139,7 @@ class _HomePageState extends State<HomePage> {
         return TorrentTile(
           key: ValueKey(item.hash),
           item: item,
+          waitingForWifi: _controller.waitingForWifi,
           selected: wide && item.hash == _selected,
           onTogglePause: () => _controller.setPaused(item, !item.paused),
           onTap: () => wide

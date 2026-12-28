@@ -14,6 +14,9 @@ class FakeEngine implements TorrentEngine {
   Uint8List resumeBytes = Uint8List.fromList(utf8.encode('d1:ai1ee'));
   bool closed = false;
 
+  /// Cada ligar/desligar da rede, com quantos torrents já estavam abertos.
+  final network = <(bool, int)>[];
+
   @override
   TorrentMeta inspectMagnet(String uri) => TorrentMeta(
     infoHash: RegExp('btih:([^&]+)').firstMatch(uri)![1]!,
@@ -91,6 +94,9 @@ class FakeEngine implements TorrentEngine {
   @override
   void setLimits({required int download, required int upload}) =>
       limits = (download, upload);
+
+  @override
+  void setNetworkEnabled(bool enabled) => network.add((enabled, added.length));
 
   @override
   void close() => closed = true;

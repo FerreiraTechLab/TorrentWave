@@ -9,12 +9,14 @@ class TorrentTile extends StatelessWidget {
     super.key,
     required this.item,
     required this.selected,
+    required this.waitingForWifi,
     required this.onTap,
     required this.onTogglePause,
   });
 
   final TorrentItem item;
   final bool selected;
+  final bool waitingForWifi;
   final VoidCallback onTap;
   final VoidCallback onTogglePause;
 
@@ -24,14 +26,15 @@ class TorrentTile extends StatelessWidget {
     final colors = theme.colorScheme;
     final s = item.snapshot;
     final failed = item.error.isNotEmpty;
+    final stopped = item.paused || waitingForWifi;
     final details = [
-      statusLabel(item),
+      statusLabel(item, waitingForWifi: waitingForWifi),
       if (failed) item.error,
       if (!failed && s.wanted > 0)
         s.isComplete
             ? formatBytes(s.wanted)
             : '${formatBytes(s.done)} de ${formatBytes(s.wanted)}',
-      if (!failed && !item.paused) ...[
+      if (!failed && !stopped) ...[
         if (s.downloadRate > 0) '↓ ${formatRate(s.downloadRate)}',
         if (s.uploadRate > 0) '↑ ${formatRate(s.uploadRate)}',
         '${s.peers} peers',
@@ -73,14 +76,14 @@ class TorrentTile extends StatelessWidget {
                       ],
                     ),
                     LinearProgressIndicator(
-                      value: s.phase == TorrentPhase.metadata && !item.paused
+                      value: s.phase == TorrentPhase.metadata && !stopped
                           ? null
                           : s.progress,
                       minHeight: 6,
                       borderRadius: BorderRadius.circular(3),
                       color: failed
                           ? colors.error
-                          : item.paused
+                          : stopped
                           ? colors.outline
                           : s.isComplete
                           ? colors.tertiary

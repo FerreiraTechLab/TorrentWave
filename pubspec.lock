@@ -280,10 +280,9 @@ packages:
   libtorrent_dart:
     dependency: "direct main"
     description:
-      name: libtorrent_dart
-      sha256: a1d128e1bf0c9c9931b778935c5488bff5801189d3a388a03b0ba69c879ba8a7
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/libtorrent_dart"
+      relative: true
+    source: path
     version: "1.2.1"
   lints:
     dependency: transitive

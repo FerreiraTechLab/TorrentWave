@@ -27,6 +27,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   late final _download = _field(widget.controller.downloadLimit);
   late final _upload = _field(widget.controller.uploadLimit);
   late String _path = widget.controller.savePath;
+  late bool _wifiOnly = widget.controller.wifiOnly;
 
   TextEditingController _field(int limit) =>
       TextEditingController(text: '${limit ~/ 1024}');
@@ -52,6 +53,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
       download: _bytes(_download),
       upload: _bytes(_upload),
     );
+    if (_wifiOnly != widget.controller.wifiOnly) {
+      widget.controller.setWifiOnly(_wifiOnly);
+    }
     if (_path != widget.controller.savePath) {
       widget.controller.setSavePath(_path);
     }
@@ -70,6 +74,18 @@ class _SettingsDialogState extends State<_SettingsDialog> {
           spacing: 16,
           children: [
             const SizedBox(height: 4),
+            if (widget.controller.canChooseWifiOnly)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Baixar só no Wi-Fi'),
+                subtitle: Text(
+                  _wifiOnly
+                      ? 'Fora do Wi-Fi, os downloads esperam'
+                      : 'Também usa os dados móveis',
+                ),
+                value: _wifiOnly,
+                onChanged: (value) => setState(() => _wifiOnly = value),
+              ),
             _limit('Limite de download', _download),
             _limit('Limite de upload', _upload),
             Text(

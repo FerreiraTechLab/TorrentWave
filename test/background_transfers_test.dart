@@ -46,6 +46,7 @@ void main() {
       'title': 'Debian',
       'text': '50,0%  ·  ↓ 128 KB/s',
       'progress': 50,
+      'waiting': false,
     });
     controller.refresh();
     await pumpEventQueue();
@@ -65,6 +66,25 @@ void main() {
     await pumpEventQueue();
     expect(controller.items.every((i) => i.paused), isTrue);
     expect(calls.last.method, 'stop');
+  });
+
+  test('mudança de rede vira "Aguardando Wi-Fi" na notificação', () async {
+    add('a');
+    await messenger.handlePlatformMessage(
+      BackgroundTransfers.channel.name,
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('wifiChanged', false),
+      ),
+      (_) {},
+    );
+    await pumpEventQueue();
+    expect(calls.last.method, 'update');
+    expect(calls.last.arguments, {
+      'title': 'Debian',
+      'text': 'Aguardando Wi-Fi',
+      'progress': 50,
+      'waiting': true,
+    });
   });
 
   test('tenta de novo quando o Android recusa', () async {

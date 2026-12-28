@@ -10,7 +10,8 @@ dependencies:
   file_selector: ^1.1.0
   flutter:
     sdk: flutter
-  libtorrent_dart: 1.2.1
+  libtorrent_dart:
+    path: third_party/libtorrent_dart
   material_ui: ^1.1.0
   path: ^1.9.1
   path_provider: ^2.1.7

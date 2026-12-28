@@ -9,6 +9,7 @@ import io.flutter.plugin.common.MethodChannel
 object BackgroundTransfers {
     private var engine: FlutterEngine? = null
     private var channel: MethodChannel? = null
+    private var wifi: WifiMonitor? = null
 
     /** Tela visível no momento, se houver. */
     var activity: MainActivity? = null
@@ -25,12 +26,19 @@ object BackgroundTransfers {
                                 title = call.argument<String>("title")!!,
                                 text = call.argument<String>("text")!!,
                                 progress = call.argument<Int>("progress")!!,
+                                waiting = call.argument<Boolean>("waiting")!!,
                             ),
                         ),
                     )
                     "stop" -> {
                         TransferService.stop()
                         result.success(null)
+                    }
+                    "watchWifi" -> {
+                        val monitor = wifi ?: WifiMonitor(context) { onWifi ->
+                            channel?.invokeMethod("wifiChanged", onWifi)
+                        }.also { created -> wifi = created }
+                        result.success(monitor.start())
                     }
                     else -> result.notImplemented()
                 }

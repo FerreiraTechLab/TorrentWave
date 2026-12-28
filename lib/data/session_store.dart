@@ -41,6 +41,7 @@ class SavedState {
     this.savePath,
     this.downloadLimit = 0,
     this.uploadLimit = 0,
+    this.wifiOnly = true,
     List<TorrentRecord>? torrents,
   }) : torrents = torrents ?? [];
 
@@ -48,6 +49,9 @@ class SavedState {
   String? savePath;
   int downloadLimit;
   int uploadLimit;
+
+  /// Só tem efeito onde o app sabe distinguir Wi-Fi de dados móveis.
+  bool wifiOnly;
   final List<TorrentRecord> torrents;
 }
 
@@ -77,6 +81,7 @@ class SessionStore {
         savePath: json['savePath'] as String?,
         downloadLimit: json['downloadLimit'] as int? ?? 0,
         uploadLimit: json['uploadLimit'] as int? ?? 0,
+        wifiOnly: json['wifiOnly'] as bool? ?? true,
         torrents: [
           for (final t in json['torrents'] as List? ?? const [])
             TorrentRecord.fromJson(t as Map<String, dynamic>),
@@ -96,6 +101,7 @@ class SessionStore {
         'savePath': state.savePath,
         'downloadLimit': state.downloadLimit,
         'uploadLimit': state.uploadLimit,
+        'wifiOnly': state.wifiOnly,
         'torrents': [for (final t in state.torrents) t.toJson()],
       }),
     ),

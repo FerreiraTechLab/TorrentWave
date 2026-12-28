@@ -15,6 +15,7 @@ class LibtorrentEngine implements TorrentEngine {
 
   final lt.Session _session;
   final _handles = <int, lt.TorrentHandle>{};
+  bool _networkEnabled = true;
 
   @override
   TorrentMeta inspectMagnet(String uri) => _guard(() {
@@ -83,6 +84,7 @@ class LibtorrentEngine implements TorrentEngine {
   @override
   TorrentSnapshot snapshot(int id) => _guard(() {
     final s = _handle(id).getStatus();
+    final stopped = s.paused || !_networkEnabled;
     return TorrentSnapshot(
       phase: switch (s.state) {
         lt.LibtorrentTorrentState.downloadingMetadata => TorrentPhase.metadata,
@@ -94,8 +96,8 @@ class LibtorrentEngine implements TorrentEngine {
       paused: s.paused,
       progress: s.progress.clamp(0.0, 1.0),
       // A média do libtorrent demora a cair depois da pausa.
-      downloadRate: s.paused ? 0 : s.downloadPayloadRate.round(),
-      uploadRate: s.paused ? 0 : s.uploadPayloadRate.round(),
+      downloadRate: stopped ? 0 : s.downloadPayloadRate.round(),
+      uploadRate: stopped ? 0 : s.uploadPayloadRate.round(),
       done: s.totalWantedDone,
       wanted: s.totalWanted,
       peers: s.numPeers,
@@ -159,6 +161,19 @@ class LibtorrentEngine implements TorrentEngine {
   void setLimits({required int download, required int upload}) => _guard(() {
     _session.setDownloadRateLimit(download);
     _session.setUploadRateLimit(upload);
+  });
+
+  @override
+  void setNetworkEnabled(bool enabled) => _guard(() {
+    if (enabled == _networkEnabled) return;
+    _networkEnabled = enabled;
+    enabled ? _session.resume() : _session.pause();
+    // A pausa da sessão não alcança a descoberta de peers, que segue na rede.
+    _session
+      ..setDhtEnabled(enabled)
+      ..setLsdEnabled(enabled)
+      ..setUpnpEnabled(enabled)
+      ..setNatPmpEnabled(enabled);
   });
 
   @override
