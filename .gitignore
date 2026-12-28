@@ -131,3 +131,6 @@ app.*.symbols
 
 # Binários nativos: baixados ou gerados por tool/build_libtorrent_android.sh
 /third_party/libtorrent_dart/binaries/
+
+# Pacotes gerados por tool/package_linux.sh
+/dist/

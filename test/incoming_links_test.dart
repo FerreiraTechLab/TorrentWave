@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -13,7 +14,7 @@ import 'fake_engine.dart';
 void main() {
   late Directory dir;
   late TorrentController controller;
-  String? pending;
+  Object? pending;
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('tw_links');
@@ -46,7 +47,7 @@ void main() {
     await settle(tester);
   }
 
-  Future<void> receive(WidgetTester tester, String link) async {
+  Future<void> receive(WidgetTester tester, Object link) async {
     pending = link;
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
       IncomingLinks.channel.name,
@@ -86,5 +87,36 @@ void main() {
     await settle(tester);
     expect(find.textContaining('já está na lista'), findsOneWidget);
     expect(controller.items, hasLength(1));
+  });
+
+  testWidgets('arquivo .torrent por bytes ou caminho pede confirmação', (
+    tester,
+  ) async {
+    pending = Uint8List.fromList(utf8.encode('abc|Pacote A'));
+    await start(tester);
+    expect(find.text('Pacote A'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(controller.items, isEmpty);
+    await tester.tap(confirm);
+    await settle(tester);
+    expect(controller.items.single.name, 'Pacote A');
+
+    final file = File('${dir.path}/b.torrent')
+      ..writeAsStringSync('def|Pacote B');
+    // A leitura é E/S de verdade, que o relógio falso dos testes não avança.
+    await tester.runAsync(() async {
+      await receive(tester, file.path);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await settle(tester);
+    expect(find.text('Pacote B'), findsOneWidget);
+    expect(file.existsSync(), isTrue);
+  });
+
+  testWidgets('arquivo inválido explica e não deixa adicionar', (tester) async {
+    pending = Uint8List(0);
+    await start(tester);
+    expect(find.textContaining('não pôde ser lido'), findsOneWidget);
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
   });
 }

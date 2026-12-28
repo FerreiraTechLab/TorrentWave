@@ -19,12 +19,12 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) IncomingLinks.receive(intent)
+        if (savedInstanceState == null) IncomingLinks.receive(this, intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        IncomingLinks.receive(intent)
+        IncomingLinks.receive(this, intent)
     }
 
     override fun onStart() {

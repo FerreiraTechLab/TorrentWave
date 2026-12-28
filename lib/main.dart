@@ -62,18 +62,25 @@ class _TorrentWaveAppState extends State<TorrentWaveApp> {
         return AppExitResponse.exit;
       },
     );
-    if (defaultTargetPlatform == TargetPlatform.android) {
+    if (const {
+      TargetPlatform.android,
+      TargetPlatform.linux,
+    }.contains(defaultTargetPlatform)) {
       // Só depois do primeiro quadro existe onde mostrar o diálogo.
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => IncomingLinks.listen(_openLink),
+        (_) => IncomingLinks.listen(
+          onMagnet: (link) => _confirm(link: link),
+          onTorrentFile: (bytes) => _confirm(torrent: bytes),
+        ),
       );
     }
   }
 
   /// Só preenche o diálogo: uma página não pode iniciar downloads sozinha.
-  void _openLink(String link) {
+  void _confirm({String? link, Uint8List? torrent}) {
     final context = _navigator.currentContext;
-    if (context != null) showAddDialog(context, widget.controller, link: link);
+    if (context == null) return;
+    showAddDialog(context, widget.controller, link: link, torrent: torrent);
   }
 
   @override

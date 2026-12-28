@@ -36,6 +36,12 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="magnet"/>
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content" android:mimeType="application/x-bittorrent"/>
+            </intent-filter>
             <!-- Os links chegam por IncomingLinks; sem isto o Flutter tentaria
                  abri-los como uma rota do app. -->
             <meta-data

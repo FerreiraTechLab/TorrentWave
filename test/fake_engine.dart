@@ -26,6 +26,7 @@ class FakeEngine implements TorrentEngine {
   @override
   TorrentMeta inspectFile(String torrentPath) {
     final text = File(torrentPath).readAsStringSync();
+    if (text.isEmpty) throw const EngineException('arquivo vazio');
     final parts = text.split('|');
     if (parts.length < 2) return const TorrentMeta(infoHash: 'x', name: 'Meta');
     return TorrentMeta(infoHash: parts[0], name: parts[1]);

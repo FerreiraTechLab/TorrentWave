@@ -6,7 +6,7 @@ Cliente BitTorrent em Flutter para celular e PC. Plataformas atuais: Linux e And
 
 - Adiciona torrents por link magnet ou arquivo `.torrent`
 - No Android 11 ou mais novo, salva em `Download/TorrentWave`, visível para os outros apps
-- No Android, abre links magnet tocados no navegador
+- Abre links magnet clicados no navegador (no Linux, depois de instalar o atalho)
 - Mostra progresso, velocidade, peers e tempo restante
 - Pausa, retoma e remove (com ou sem os arquivos)
 - Escolhe quais arquivos baixar
@@ -27,6 +27,13 @@ sudo dnf install clang cmake ninja-build gtk3-devel
 flutter run -d linux     # ou -d <aparelho Android>
 flutter analyze
 flutter test
+```
+
+Para instalar no Linux só para o seu usuário, com atalho no menu e links magnet:
+
+```sh
+flutter build linux --release
+tool/install_linux.sh               # --uninstall remove; os downloads ficam
 ```
 
 O primeiro build baixa o binário do libtorrent, então precisa de internet.

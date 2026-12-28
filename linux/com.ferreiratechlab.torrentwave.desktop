@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=TorrentWave
+GenericName=BitTorrent client
+GenericName[pt_BR]=Cliente BitTorrent
+Comment=Download and share files over BitTorrent
+Comment[pt_BR]=Baixe e compartilhe arquivos por BitTorrent
+Exec=torrentwave %u
+Icon=com.ferreiratechlab.torrentwave
+Terminal=false
+Categories=Network;FileTransfer;P2P;
+Keywords=torrent;magnet;p2p;
+MimeType=x-scheme-handler/magnet;application/x-bittorrent;
+StartupNotify=true
+StartupWMClass=com.ferreiratechlab.torrentwave

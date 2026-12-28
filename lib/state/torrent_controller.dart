@@ -100,17 +100,25 @@ class TorrentController extends ChangeNotifier {
     return _add(meta, magnet: magnet);
   }
 
-  TorrentItem addTorrentBytes(Uint8List bytes) {
+  /// Nome do torrent em [bytes]; falha se o arquivo não for válido.
+  String torrentName(Uint8List bytes) =>
+      _withIncoming(bytes, (path) => engine.inspectFile(path).name);
+
+  T _withIncoming<T>(Uint8List bytes, T Function(String path) use) {
     final incoming = store.writeIncoming(bytes);
     try {
-      final meta = engine.inspectFile(incoming.path);
-      _rejectDuplicate(meta);
-      store.saveTorrent(meta.infoHash, bytes);
-      return _add(meta);
+      return use(incoming.path);
     } finally {
       incoming.deleteSync();
     }
   }
+
+  TorrentItem addTorrentBytes(Uint8List bytes) => _withIncoming(bytes, (path) {
+    final meta = engine.inspectFile(path);
+    _rejectDuplicate(meta);
+    store.saveTorrent(meta.infoHash, bytes);
+    return _add(meta);
+  });
 
   void _rejectDuplicate(TorrentMeta meta) {
     if (find(meta.infoHash) != null) {
