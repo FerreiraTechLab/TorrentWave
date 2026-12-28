@@ -69,6 +69,18 @@ void main() {
     expect(engine.added.single['magnet'], 'magnet:?xt=urn:btih:abc');
   });
 
+  test('salva a retomada assim que o download termina', () {
+    final c = open()..addTorrentBytes(torrent('abc|Debian'));
+    expect(c.store.loadResume('abc'), isNull);
+    engine.snapshots[1] = const TorrentSnapshot(
+      phase: TorrentPhase.seeding,
+      paused: false,
+      progress: 1,
+    );
+    c.refresh();
+    expect(c.store.loadResume('abc'), isNotNull);
+  });
+
   test('recusa duplicado sem perder o original', () {
     final c = open()..addTorrentBytes(torrent('abc|Debian'));
     expect(

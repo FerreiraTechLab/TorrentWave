@@ -203,11 +203,14 @@ class TorrentController extends ChangeNotifier {
 
   void refresh() {
     if (_closed) return;
+    var finished = false;
     for (final item in _items) {
       final id = item.engineId;
       if (id == null) continue;
       try {
+        final wasDownloading = item.isDownloading;
         item.snapshot = engine.snapshot(id);
+        finished |= wasDownloading && item.snapshot.isComplete;
         if (!item._hasMetadata &&
             item.snapshot.phase != TorrentPhase.metadata) {
           _storeMetadata(item, id);
@@ -217,6 +220,9 @@ class TorrentController extends ChangeNotifier {
         item.engineId = null;
       }
     }
+    // Ao terminar, o serviço do Android desliga e o processo pode morrer: não
+    // dá para esperar o próximo salvamento periódico.
+    if (finished) saveProgress();
     notifyListeners();
   }
 

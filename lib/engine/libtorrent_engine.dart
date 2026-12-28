@@ -93,8 +93,9 @@ class LibtorrentEngine implements TorrentEngine {
       },
       paused: s.paused,
       progress: s.progress.clamp(0.0, 1.0),
-      downloadRate: s.downloadPayloadRate.round(),
-      uploadRate: s.uploadPayloadRate.round(),
+      // A média do libtorrent demora a cair depois da pausa.
+      downloadRate: s.paused ? 0 : s.downloadPayloadRate.round(),
+      uploadRate: s.paused ? 0 : s.uploadPayloadRate.round(),
       done: s.totalWantedDone,
       wanted: s.totalWanted,
       peers: s.numPeers,
