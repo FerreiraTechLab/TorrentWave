@@ -91,7 +91,7 @@ Section: net
 Priority: optional
 Architecture: $deb_arch
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
-Depends: libc6 (>= 2.34), libstdc++6 (>= 12), libgtk-3-0t64 | libgtk-3-0, libegl1, libgl1, zlib1g
+Depends: libc6 (>= 2.34), libstdc++6 (>= 12), libgtk-3-0t64 | libgtk-3-0, libegl1, libgl1, libgles2, zlib1g
 Recommends: xdg-user-dirs
 Maintainer: $maintainer
 Homepage: $url
@@ -117,6 +117,7 @@ License: Apache-2.0
 URL: $url
 Requires: libEGL.so.1()(64bit)
 Requires: libGL.so.1()(64bit)
+Requires: libGLESv2.so.2()(64bit)
 Recommends: xdg-user-dirs
 
 # Binários prontos: nada a depurar, reduzir ou renomear.
