@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'data/session_store.dart';
 import 'engine/libtorrent_engine.dart';
+import 'platform/background_transfers.dart';
 import 'state/torrent_controller.dart';
 import 'ui/home_page.dart';
 
@@ -20,6 +21,7 @@ Future<void> main() async {
       store: SessionStore(support),
       defaultSavePath: downloads,
     )..start();
+    if (Platform.isAndroid) BackgroundTransfers(controller);
     runApp(TorrentWaveApp(controller: controller));
   } on Object catch (e) {
     runApp(_StartupError(message: '$e'));

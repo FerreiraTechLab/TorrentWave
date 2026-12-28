@@ -26,6 +26,9 @@ class TorrentItem {
   String get name => record.name;
   String get error => failure ?? snapshot.error;
   bool get paused => record.paused;
+
+  /// Ainda tem algo a baixar e pode avançar sozinho.
+  bool get isDownloading => !paused && error.isEmpty && !snapshot.isComplete;
 }
 
 class TorrentController extends ChangeNotifier {
@@ -150,6 +153,12 @@ class TorrentController extends ChangeNotifier {
     item.record.paused = paused;
     store.save(_state);
     refresh();
+  }
+
+  void pauseAll() {
+    for (final item in _items) {
+      if (!item.paused) setPaused(item, true);
+    }
   }
 
   void remove(TorrentItem item, {required bool deleteFiles}) {
