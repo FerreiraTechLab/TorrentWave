@@ -30,7 +30,10 @@ class DetailsView extends StatelessWidget {
         SelectableText(item.name, style: theme.textTheme.titleMedium),
         const SizedBox(height: 12),
         if (item.error.isNotEmpty) ...[
-          Text(item.error, style: TextStyle(color: theme.colorScheme.error)),
+          Text(
+            errorLabel(item.error),
+            style: TextStyle(color: theme.colorScheme.error),
+          ),
           const SizedBox(height: 12),
         ],
         _Info(
@@ -40,7 +43,7 @@ class DetailsView extends StatelessWidget {
         _Info('Progresso', formatPercent(s.progress)),
         _Info('Tamanho', s.wanted > 0 ? formatBytes(s.wanted) : '—'),
         _Info('Peers', '${s.peers} (${s.seeds} seeds)'),
-        _Info('Pasta', item.record.savePath),
+        _Info('Pasta', formatFolder(item.record.savePath)),
         const SizedBox(height: 12),
         Align(
           alignment: Alignment.centerLeft,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 
 import '../data/bencode.dart';
 import '../data/session_store.dart';
@@ -58,6 +59,9 @@ class TorrentController extends ChangeNotifier {
   final TorrentEngine engine;
   final SessionStore store;
   final String defaultSavePath;
+
+  /// Chamado com os arquivos de um torrent que acabou de ficar completo.
+  void Function(List<String> paths)? onFinished;
 
   /// `null` em plataformas que não distinguem Wi-Fi de dados móveis.
   bool? _onWifi;
@@ -229,14 +233,14 @@ class TorrentController extends ChangeNotifier {
 
   void refresh() {
     if (_closed) return;
-    var finished = false;
+    final finished = <TorrentItem>[];
     for (final item in _items) {
       final id = item.engineId;
       if (id == null) continue;
       try {
         final wasDownloading = item.isDownloading;
         item.snapshot = engine.snapshot(id);
-        finished |= wasDownloading && item.snapshot.isComplete;
+        if (wasDownloading && item.snapshot.isComplete) finished.add(item);
         if (!item._hasMetadata &&
             item.snapshot.phase != TorrentPhase.metadata) {
           _storeMetadata(item, id);
@@ -248,7 +252,15 @@ class TorrentController extends ChangeNotifier {
     }
     // Ao terminar, o serviço do Android desliga e o processo pode morrer: não
     // dá para esperar o próximo salvamento periódico.
-    if (finished) saveProgress();
+    if (finished.isNotEmpty) saveProgress();
+    if (onFinished case final notify?) {
+      for (final item in finished) {
+        notify([
+          for (final f in filesOf(item))
+            if (f.wanted) p.join(item.record.savePath, f.path),
+        ]);
+      }
+    }
     notifyListeners();
   }
 

@@ -5,6 +5,8 @@ Cliente BitTorrent em Flutter para celular e PC. Plataformas atuais: Linux e And
 ## O que já faz
 
 - Adiciona torrents por link magnet ou arquivo `.torrent`
+- No Android 11 ou mais novo, salva em `Download/TorrentWave`, visível para os outros apps
+- No Android, abre links magnet tocados no navegador
 - Mostra progresso, velocidade, peers e tempo restante
 - Pausa, retoma e remove (com ou sem os arquivos)
 - Escolhe quais arquivos baixar
@@ -41,7 +43,7 @@ tool/build_libtorrent_android.sh
 - `lib/engine`: contrato do motor e implementação com `libtorrent_dart`
 - `lib/data`: lista de torrents e dados de retomada em disco
 - `lib/state`: controlador usado pelas telas
-- `lib/platform`: integração com o segundo plano do Android
+- `lib/platform`: integração com o Android (segundo plano, links e pasta de downloads)
 - `lib/ui`: interface
 - `third_party/libtorrent_dart`: cópia do pacote com o ajuste de 16 KB
 - `assets/icon`: ícone original (SVG) e versão usada no Linux
@@ -49,5 +51,6 @@ tool/build_libtorrent_android.sh
 ## Limitações conhecidas
 
 - No Android 15 ou mais novo, o sistema limita os downloads em segundo plano a 6 horas por dia; abrir o app renova o prazo.
-- No Android, os arquivos ficam na pasta do app e são apagados ao desinstalá-lo.
+- No Android 10 ou mais antigo, os arquivos ficam na pasta do app e são apagados ao desinstalá-lo.
+- No Android, depois de reinstalar o app, ele não consegue mais alterar o que a instalação anterior baixou; para baixar o mesmo torrent de novo, mova ou apague os arquivos antigos.
 - Torrents exclusivamente BitTorrent v2 não são aceitos.

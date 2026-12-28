@@ -29,7 +29,7 @@ class TorrentTile extends StatelessWidget {
     final stopped = item.paused || waitingForWifi;
     final details = [
       statusLabel(item, waitingForWifi: waitingForWifi),
-      if (failed) item.error,
+      if (failed) errorLabel(item.error),
       if (!failed && s.wanted > 0)
         s.isComplete
             ? formatBytes(s.wanted)
@@ -91,7 +91,7 @@ class TorrentTile extends StatelessWidget {
                     ),
                     Text(
                       details.join('  ·  '),
-                      maxLines: 2,
+                      maxLines: failed ? 4 : 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: failed ? colors.error : colors.onSurfaceVariant,

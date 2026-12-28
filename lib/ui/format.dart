@@ -39,3 +39,23 @@ String statusLabel(TorrentItem item, {required bool waitingForWifi}) {
     TorrentPhase.seeding => 'Semeando',
   };
 }
+
+/// Tira do caminho a raiz do armazenamento do Android, que não ajuda ninguém a
+/// achar a pasta.
+String formatFolder(String path) =>
+    path.replaceFirst(RegExp(r'^/storage/emulated/\d+/'), '');
+
+/// Troca os erros de disco mais comuns por uma instrução; os demais passam
+/// como vieram do motor.
+String errorLabel(String error) {
+  final text = error.toLowerCase();
+  if (text.contains('permission denied')) {
+    // Típico do Android após reinstalar: os arquivos antigos não são mais dele.
+    return 'Sem permissão para gravar. Se já houver arquivos deste torrent na '
+        'pasta, mova-os ou apague-os; depois pause e retome.';
+  }
+  if (text.contains('no space left')) {
+    return 'Falta espaço no aparelho. Libere espaço, depois pause e retome.';
+  }
+  return error;
+}

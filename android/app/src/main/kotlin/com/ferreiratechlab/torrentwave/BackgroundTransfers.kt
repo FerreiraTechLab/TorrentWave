@@ -44,6 +44,8 @@ object BackgroundTransfers {
                 }
             }
         }
+        IncomingLinks.attach(it.dartExecutor)
+        PublicDownloads.attach(context, it.dartExecutor)
         it.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
     }
 

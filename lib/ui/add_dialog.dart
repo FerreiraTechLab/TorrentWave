@@ -4,26 +4,31 @@ import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../state/torrent_controller.dart';
+import 'format.dart';
 
+/// Com [link], já vem preenchido e só pede a confirmação.
 Future<void> showAddDialog(
   BuildContext context,
-  TorrentController controller,
-) => showDialog<void>(
+  TorrentController controller, {
+  String? link,
+}) => showDialog<void>(
   context: context,
-  builder: (_) => _AddDialog(controller: controller),
+  builder: (_) => _AddDialog(controller: controller, link: link),
 );
 
 class _AddDialog extends StatefulWidget {
-  const _AddDialog({required this.controller});
+  const _AddDialog({required this.controller, this.link});
 
   final TorrentController controller;
+  final String? link;
 
   @override
   State<_AddDialog> createState() => _AddDialogState();
 }
 
 class _AddDialogState extends State<_AddDialog> {
-  final _magnet = TextEditingController();
+  late final _magnet = TextEditingController(text: widget.link);
+  late final _name = _magnetName(widget.link);
   String? _error;
 
   @override
@@ -77,9 +82,16 @@ class _AddDialogState extends State<_AddDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 16,
         children: [
+          if (_name case final name?)
+            Text(
+              name,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           TextField(
             controller: _magnet,
-            autofocus: true,
+            autofocus: widget.link == null,
             minLines: 1,
             maxLines: 4,
             keyboardType: TextInputType.url,
@@ -92,13 +104,14 @@ class _AddDialogState extends State<_AddDialog> {
               errorMaxLines: 4,
             ),
           ),
-          OutlinedButton.icon(
-            onPressed: _pickFile,
-            icon: const Icon(Icons.file_open_outlined),
-            label: const Text('Escolher arquivo .torrent'),
-          ),
+          if (widget.link == null)
+            OutlinedButton.icon(
+              onPressed: _pickFile,
+              icon: const Icon(Icons.file_open_outlined),
+              label: const Text('Escolher arquivo .torrent'),
+            ),
           Text(
-            'Salvar em: ${widget.controller.savePath}',
+            'Salvar em: ${formatFolder(widget.controller.savePath)}',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
@@ -112,4 +125,14 @@ class _AddDialogState extends State<_AddDialog> {
       FilledButton(onPressed: _submitMagnet, child: const Text('Adicionar')),
     ],
   );
+}
+
+/// Nome que o link declara (`dn`), se houver.
+String? _magnetName(String? link) {
+  try {
+    final name = Uri.parse(link ?? '').queryParameters['dn']?.trim();
+    return name == null || name.isEmpty ? null : name;
+  } on Object {
+    return null; // Codificação inválida: o link ainda pode funcionar sem nome.
+  }
 }

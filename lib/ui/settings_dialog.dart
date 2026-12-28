@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../state/torrent_controller.dart';
+import 'format.dart';
 
 Future<void> showSettingsDialog(
   BuildContext context,
@@ -92,7 +93,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               'Pasta dos novos downloads',
               style: Theme.of(context).textTheme.labelLarge,
             ),
-            Text(_path),
+            Text(formatFolder(_path)),
             // No Android o seletor devolve um URI que o motor não sabe abrir.
             if (!Platform.isAndroid)
               OutlinedButton.icon(

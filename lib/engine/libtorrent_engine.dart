@@ -17,6 +17,11 @@ class LibtorrentEngine implements TorrentEngine {
   final _handles = <int, lt.TorrentHandle>{};
   bool _networkEnabled = true;
 
+  /// Próxima busca no DHT de cada torrent sem peers, e a espera até a seguinte.
+  final _searches = <int, (DateTime, Duration)>{};
+  static const _firstSearch = Duration(seconds: 2);
+  static const _longestWait = Duration(minutes: 5);
+
   @override
   TorrentMeta inspectMagnet(String uri) => _guard(() {
     final info = lt.parseMagnetUri(uri);
@@ -83,8 +88,14 @@ class LibtorrentEngine implements TorrentEngine {
 
   @override
   TorrentSnapshot snapshot(int id) => _guard(() {
-    final s = _handle(id).getStatus();
+    final handle = _handle(id);
+    final s = handle.getStatus();
     final stopped = s.paused || !_networkEnabled;
+    if (stopped || s.numPeers > 0 || s.progress >= 1) {
+      _searches.remove(id);
+    } else {
+      _searchPeers(handle);
+    }
     return TorrentSnapshot(
       phase: switch (s.state) {
         lt.LibtorrentTorrentState.downloadingMetadata => TorrentPhase.metadata,
@@ -105,6 +116,21 @@ class LibtorrentEngine implements TorrentEngine {
       error: s.error,
     );
   });
+
+  /// O libtorrent pergunta ao DHT assim que o torrent abre. Se o DHT ainda não
+  /// se conectou, a pergunta se perde e só volta minutos depois; até lá, um
+  /// magnet sem tracker ficaria parado.
+  void _searchPeers(lt.TorrentHandle handle) {
+    final now = DateTime.now();
+    final (due, wait) = _searches[handle.id] ??= (
+      now.add(_firstSearch),
+      _firstSearch,
+    );
+    if (now.isBefore(due)) return;
+    handle.forceDhtAnnounce();
+    final next = wait * 2 > _longestWait ? _longestWait : wait * 2;
+    _searches[handle.id] = (now.add(next), next);
+  }
 
   @override
   List<TorrentFile> files(int id) => _guard(() {
@@ -151,6 +177,7 @@ class LibtorrentEngine implements TorrentEngine {
     // O pacote apaga os arquivos por padrão: o valor precisa ser explícito.
     _handle(id).cancel(deleteFiles: deleteFiles);
     _handles.remove(id);
+    _searches.remove(id);
   });
 
   @override

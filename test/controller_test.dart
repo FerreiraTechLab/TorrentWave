@@ -70,16 +70,24 @@ void main() {
     expect(engine.added.single['magnet'], 'magnet:?xt=urn:btih:abc');
   });
 
-  test('salva a retomada assim que o download termina', () {
+  test('ao terminar, salva a retomada e avisa os arquivos uma vez', () {
     final c = open()..addTorrentBytes(torrent('abc|Debian'));
     expect(c.store.loadResume('abc'), isNull);
+    final finished = <List<String>>[];
+    c.onFinished = finished.add;
+    engine.wanted[1] = {1};
     engine.snapshots[1] = const TorrentSnapshot(
       phase: TorrentPhase.seeding,
       paused: false,
       progress: 1,
     );
-    c.refresh();
+    c
+      ..refresh()
+      ..refresh();
     expect(c.store.loadResume('abc'), isNotNull);
+    expect(finished, [
+      ['/downloads/arquivo1.iso'],
+    ]);
   });
 
   test('só no Wi-Fi: bloqueia antes de abrir e volta sozinho', () {

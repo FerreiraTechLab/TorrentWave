@@ -1,21 +1,24 @@
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'data/session_store.dart';
 import 'engine/libtorrent_engine.dart';
 import 'platform/background_transfers.dart';
+import 'platform/download_folder.dart';
+import 'platform/incoming_links.dart';
 import 'state/torrent_controller.dart';
+import 'ui/add_dialog.dart';
 import 'ui/home_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final support = await getApplicationSupportDirectory();
-    final downloads = await _defaultDownloads();
+    final downloads = await defaultDownloadFolder();
     final onWifi = Platform.isAndroid
         ? await BackgroundTransfers.watchWifi()
         : null;
@@ -25,22 +28,14 @@ Future<void> main() async {
       defaultSavePath: downloads,
       onWifi: onWifi,
     )..start();
-    if (Platform.isAndroid) BackgroundTransfers(controller);
+    if (Platform.isAndroid) {
+      BackgroundTransfers(controller);
+      controller.onFinished = indexDownloads;
+    }
     runApp(TorrentWaveApp(controller: controller));
   } on Object catch (e) {
     runApp(_StartupError(message: '$e'));
   }
-}
-
-Future<String> _defaultDownloads() async {
-  final base = Platform.isAndroid
-      // Pasta própria do app: dispensa permissão de armazenamento.
-      ? await getExternalStorageDirectory()
-      : await getDownloadsDirectory();
-  final root = base ?? await getApplicationDocumentsDirectory();
-  final dir = Directory(p.join(root.path, 'TorrentWave'));
-  await dir.create(recursive: true);
-  return dir.path;
 }
 
 class TorrentWaveApp extends StatefulWidget {
@@ -53,6 +48,7 @@ class TorrentWaveApp extends StatefulWidget {
 }
 
 class _TorrentWaveAppState extends State<TorrentWaveApp> {
+  final _navigator = GlobalKey<NavigatorState>();
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -66,6 +62,18 @@ class _TorrentWaveAppState extends State<TorrentWaveApp> {
         return AppExitResponse.exit;
       },
     );
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      // Só depois do primeiro quadro existe onde mostrar o diálogo.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => IncomingLinks.listen(_openLink),
+      );
+    }
+  }
+
+  /// Só preenche o diálogo: uma página não pode iniciar downloads sozinha.
+  void _openLink(String link) {
+    final context = _navigator.currentContext;
+    if (context != null) showAddDialog(context, widget.controller, link: link);
   }
 
   @override
@@ -77,6 +85,7 @@ class _TorrentWaveAppState extends State<TorrentWaveApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'TorrentWave',
+    navigatorKey: _navigator,
     debugShowCheckedModeBanner: false,
     theme: _theme(Brightness.light),
     darkTheme: _theme(Brightness.dark),
