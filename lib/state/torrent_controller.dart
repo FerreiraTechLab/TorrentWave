@@ -1,0 +1,255 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../data/bencode.dart';
+import '../data/session_store.dart';
+import '../engine/torrent_engine.dart';
+
+class TorrentItem {
+  TorrentItem(this.record);
+
+  final TorrentRecord record;
+
+  /// `null` se o motor não conseguiu abrir este torrent.
+  int? engineId;
+  TorrentSnapshot snapshot = const TorrentSnapshot(
+    phase: TorrentPhase.checking,
+    paused: true,
+  );
+  String? failure;
+
+  bool _hasMetadata = false;
+  (int, bool)? _savedAt;
+
+  String get hash => record.infoHash;
+  String get name => record.name;
+  String get error => failure ?? snapshot.error;
+  bool get paused => record.paused;
+}
+
+class TorrentController extends ChangeNotifier {
+  TorrentController({
+    required this.engine,
+    required this.store,
+    required this.defaultSavePath,
+  }) {
+    _state = store.load();
+    engine.setLimits(
+      download: _state.downloadLimit,
+      upload: _state.uploadLimit,
+    );
+    for (final record in _state.torrents) {
+      final item = TorrentItem(record);
+      _open(item);
+      _items.add(item);
+    }
+    refresh();
+  }
+
+  static const _saveEveryTicks = 30;
+
+  final TorrentEngine engine;
+  final SessionStore store;
+  final String defaultSavePath;
+
+  late final SavedState _state;
+  final _items = <TorrentItem>[];
+  Timer? _timer;
+  int _ticks = 0;
+  bool _closed = false;
+
+  List<TorrentItem> get items => List.unmodifiable(_items);
+  String get savePath => _state.savePath ?? defaultSavePath;
+  int get downloadLimit => _state.downloadLimit;
+  int get uploadLimit => _state.uploadLimit;
+  int get totalDownloadRate =>
+      _items.fold(0, (sum, i) => sum + i.snapshot.downloadRate);
+  int get totalUploadRate =>
+      _items.fold(0, (sum, i) => sum + i.snapshot.uploadRate);
+
+  TorrentItem? find(String? hash) =>
+      _items.where((i) => i.hash == hash).firstOrNull;
+
+  void start() {
+    _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      refresh();
+      if (++_ticks % _saveEveryTicks == 0) saveProgress();
+    });
+  }
+
+  TorrentItem addMagnet(String uri) {
+    final magnet = uri.trim();
+    final meta = engine.inspectMagnet(magnet);
+    return _add(meta, magnet: magnet);
+  }
+
+  TorrentItem addTorrentBytes(Uint8List bytes) {
+    final incoming = store.writeIncoming(bytes);
+    try {
+      final meta = engine.inspectFile(incoming.path);
+      _rejectDuplicate(meta);
+      store.saveTorrent(meta.infoHash, bytes);
+      return _add(meta);
+    } finally {
+      incoming.deleteSync();
+    }
+  }
+
+  void _rejectDuplicate(TorrentMeta meta) {
+    if (find(meta.infoHash) != null) {
+      throw const EngineException('Este torrent já está na lista.');
+    }
+  }
+
+  TorrentItem _add(TorrentMeta meta, {String? magnet}) {
+    _rejectDuplicate(meta);
+    final item = TorrentItem(
+      TorrentRecord(
+        infoHash: meta.infoHash,
+        name: meta.name.isEmpty ? meta.infoHash : meta.name,
+        savePath: savePath,
+        magnet: magnet,
+      ),
+    );
+    _open(item);
+    if (item.failure case final message?) {
+      store.deleteTorrent(item.hash);
+      throw EngineException(message);
+    }
+    _items.add(item);
+    _state.torrents.add(item.record);
+    store.save(_state);
+    refresh();
+    return item;
+  }
+
+  void _open(TorrentItem item) {
+    final record = item.record;
+    final file = store.torrentFile(record.infoHash);
+    item._hasMetadata = file.existsSync();
+    try {
+      item.engineId = engine.add(
+        torrentPath: item._hasMetadata ? file.path : null,
+        magnet: item._hasMetadata ? null : record.magnet,
+        resumeData: item._hasMetadata
+            ? store.loadResume(record.infoHash)
+            : null,
+        savePath: record.savePath,
+        paused: record.paused,
+      );
+    } on Object catch (e) {
+      item.failure = '$e';
+    }
+  }
+
+  void setPaused(TorrentItem item, bool paused) {
+    final id = item.engineId;
+    if (id == null) return;
+    paused ? engine.pause(id) : engine.resume(id);
+    item.record.paused = paused;
+    store.save(_state);
+    refresh();
+  }
+
+  void remove(TorrentItem item, {required bool deleteFiles}) {
+    if (item.engineId case final id?) {
+      engine.remove(id, deleteFiles: deleteFiles);
+    }
+    _items.remove(item);
+    _state.torrents.remove(item.record);
+    store.save(_state);
+    store.deleteTorrent(item.hash);
+    notifyListeners();
+  }
+
+  List<TorrentFile> filesOf(TorrentItem item) {
+    final id = item.engineId;
+    return id == null ? const [] : engine.files(id);
+  }
+
+  void setWantedFiles(TorrentItem item, Set<int> indexes) {
+    final id = item.engineId;
+    if (id == null) return;
+    engine.setWantedFiles(id, indexes);
+    item._savedAt = null;
+    refresh();
+  }
+
+  /// Vale só para os próximos torrents; os atuais continuam onde estão.
+  void setSavePath(String path) {
+    _state.savePath = path;
+    store.save(_state);
+    notifyListeners();
+  }
+
+  void setLimits({required int download, required int upload}) {
+    engine.setLimits(download: download, upload: upload);
+    _state
+      ..downloadLimit = download
+      ..uploadLimit = upload;
+    store.save(_state);
+    notifyListeners();
+  }
+
+  void refresh() {
+    if (_closed) return;
+    for (final item in _items) {
+      final id = item.engineId;
+      if (id == null) continue;
+      try {
+        item.snapshot = engine.snapshot(id);
+        if (!item._hasMetadata &&
+            item.snapshot.phase != TorrentPhase.metadata) {
+          _storeMetadata(item, id);
+        }
+      } on EngineException catch (e) {
+        item.failure = e.message;
+        item.engineId = null;
+      }
+    }
+    notifyListeners();
+  }
+
+  void _storeMetadata(TorrentItem item, int id) {
+    final torrent = torrentFromResumeData(engine.resumeData(id));
+    if (torrent == null) return;
+    store.saveTorrent(item.hash, torrent);
+    item._hasMetadata = true;
+    item.record.name = engine
+        .inspectFile(store.torrentFile(item.hash).path)
+        .name;
+    store.save(_state);
+  }
+
+  /// Grava os dados de retomada dos torrents que mudaram desde a última vez.
+  void saveProgress() {
+    if (_closed) return;
+    for (final item in _items) {
+      final id = item.engineId;
+      final mark = (item.snapshot.done, item.paused);
+      if (id == null || !item._hasMetadata || item._savedAt == mark) continue;
+      try {
+        store.saveResume(item.hash, engine.resumeData(id));
+        item._savedAt = mark;
+      } on EngineException {
+        // Tenta de novo no próximo ciclo.
+      }
+    }
+  }
+
+  void close() {
+    if (_closed) return;
+    _timer?.cancel();
+    refresh();
+    saveProgress();
+    _closed = true;
+    engine.close();
+  }
+
+  @override
+  void dispose() {
+    close();
+    super.dispose();
+  }
+}

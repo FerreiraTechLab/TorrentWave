@@ -1,0 +1,40 @@
+import '../engine/torrent_engine.dart';
+import '../state/torrent_controller.dart';
+
+String formatBytes(int bytes) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  var value = bytes.toDouble();
+  var unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  final digits = unit == 0 || value >= 100 ? 0 : 1;
+  return '${value.toStringAsFixed(digits).replaceAll('.', ',')} ${units[unit]}';
+}
+
+String formatRate(int bytesPerSecond) => '${formatBytes(bytesPerSecond)}/s';
+
+String formatPercent(double progress) {
+  // Arredonda para baixo: 99,96% não pode aparecer como concluído.
+  final value = (progress * 1000).floor() / 10;
+  return '${value.toStringAsFixed(1).replaceAll('.', ',')}%';
+}
+
+String formatEta(Duration eta) {
+  if (eta.inDays > 0) return '${eta.inDays} d ${eta.inHours % 24} h';
+  if (eta.inHours > 0) return '${eta.inHours} h ${eta.inMinutes % 60} min';
+  if (eta.inMinutes > 0) return '${eta.inMinutes} min';
+  return '${eta.inSeconds} s';
+}
+
+String statusLabel(TorrentItem item) {
+  if (item.error.isNotEmpty) return 'Erro';
+  if (item.paused) return item.snapshot.isComplete ? 'Concluído' : 'Pausado';
+  return switch (item.snapshot.phase) {
+    TorrentPhase.checking => 'Verificando',
+    TorrentPhase.metadata => 'Buscando metadados',
+    TorrentPhase.downloading => 'Baixando',
+    TorrentPhase.seeding => 'Semeando',
+  };
+}
