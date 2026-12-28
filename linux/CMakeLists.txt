@@ -16,6 +16,13 @@ cmake_policy(SET CMP0063 NEW)
 # Load bundled libraries from the lib/ directory relative to the binary.
 set(CMAKE_INSTALL_RPATH "$ORIGIN/lib")
 
+# Sem isto, compilar numa distribuição nova usa funções da GLib que faltam nas
+# mais antigas, e o app instala mas não abre. 2.72 é a do Ubuntu 22.04.
+add_compile_definitions(
+  GLIB_VERSION_MIN_REQUIRED=GLIB_VERSION_2_72
+  GLIB_VERSION_MAX_ALLOWED=GLIB_VERSION_2_72
+)
+
 # Root filesystem for cross-building.
 if(FLUTTER_TARGET_PLATFORM_SYSROOT)
   set(CMAKE_SYSROOT ${FLUTTER_TARGET_PLATFORM_SYSROOT})

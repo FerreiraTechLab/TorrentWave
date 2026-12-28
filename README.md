@@ -6,7 +6,7 @@ Cliente BitTorrent em Flutter para celular e PC. Plataformas atuais: Linux e And
 
 - Adiciona torrents por link magnet ou arquivo `.torrent`
 - No Android 11 ou mais novo, salva em `Download/TorrentWave`, visível para os outros apps
-- Abre links magnet clicados no navegador (no Linux, depois de instalar o atalho)
+- Abre links magnet do navegador e arquivos `.torrent` (no Linux, depois de instalar)
 - Mostra progresso, velocidade, peers e tempo restante
 - Pausa, retoma e remove (com ou sem os arquivos)
 - Escolhe quais arquivos baixar
@@ -14,6 +14,14 @@ Cliente BitTorrent em Flutter para celular e PC. Plataformas atuais: Linux e And
 - Continua de onde parou ao reabrir
 - No Android, baixa só no Wi-Fi por padrão (dá para liberar os dados móveis)
 - No Android, continua baixando em segundo plano, com notificação de progresso
+
+## Capturas de tela
+
+| Android | Linux |
+|---|---|
+| <img src="docs/capturas/android/02-baixando.png" width="220" alt="Lista no Android"> | <img src="docs/capturas/linux/03-detalhes.png" width="520" alt="Lista e detalhes no Linux"> |
+
+Todas em [`docs/capturas/android`](docs/capturas/android) e [`docs/capturas/linux`](docs/capturas/linux).
 
 ## Desenvolvimento
 
@@ -36,6 +44,14 @@ flutter build linux --release
 tool/install_linux.sh               # --uninstall remove; os downloads ficam
 ```
 
+Para distribuir, gere AppImage, deb e rpm em `dist/`. Funcionam a partir do Ubuntu
+22.04, Debian 12 ou equivalente; o AppImage usa a GTK 3 do sistema:
+
+```sh
+flutter build linux --release
+tool/package_linux.sh               # ou só: tool/package_linux.sh deb
+```
+
 O primeiro build baixa o binário do libtorrent, então precisa de internet.
 
 Para Android, compile antes o libtorrent com páginas de 16 KB, exigência da Play
@@ -53,6 +69,7 @@ tool/build_libtorrent_android.sh
 - `lib/platform`: integração com o Android (segundo plano, links e pasta de downloads)
 - `lib/ui`: interface
 - `third_party/libtorrent_dart`: cópia do pacote com o ajuste de 16 KB
+- `third_party/licenses`: licenças das bibliotecas nativas, incluídas nos pacotes Linux
 - `assets/icon`: ícone original (SVG) e versão usada no Linux
 
 ## Limitações conhecidas
