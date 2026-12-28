@@ -17,7 +17,7 @@ abstract final class IncomingLinks {
           onTorrentFile(bytes);
         case final String link when link.toLowerCase().startsWith('magnet:'):
           onMagnet(link);
-        // No Linux o arquivo chega pelo caminho.
+        // No Linux e no Windows o arquivo chega pelo caminho.
         case final String path:
           onTorrentFile(await _read(path));
       }

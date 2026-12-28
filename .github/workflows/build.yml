@@ -1,0 +1,217 @@
+# Testa e gera os pacotes de Windows, Linux e Android.
+#
+# Cada push na main deixa os arquivos na página da execução (Artifacts). Uma tag
+# "v<versão do pubspec>" cria também um rascunho de Release, para revisar e
+# publicar à mão.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Conferir a versão da tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::A tag é $GITHUB_REF_NAME, mas o pubspec.yaml diz $version."
+            exit 1
+          fi
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config \
+            libgtk-3-dev squashfs-tools rpm desktop-file-utils
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build linux --release
+      - name: Conferir o binário do libtorrent
+        working-directory: third_party/libtorrent_dart
+        run: sha256sum --check --ignore-missing binaries.sha256
+      - run: desktop-file-validate linux/*.desktop
+      - run: tool/package_linux.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter test
+      - run: flutter build windows --release
+      - name: Conferir o binário do libtorrent
+        working-directory: third_party/libtorrent_dart
+        run: sha256sum --check --ignore-missing binaries.sha256
+      - name: Gerar o instalador e o zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version: *([0-9.]+)').Matches[0].Groups[1].Value
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE) { throw 'Falha ao instalar o Inno Setup' }
+          }
+          & $iscc /Qp "/DAppVersion=$version" windows\installer\torrentwave.iss
+          if ($LASTEXITCODE) { throw 'Falha ao gerar o instalador' }
+
+          $portable = "$env:RUNNER_TEMP\TorrentWave"
+          Copy-Item build\windows\x64\runner\Release $portable -Recurse
+          Copy-Item third_party\licenses $portable\licenses -Recurse
+          Copy-Item LICENSE $portable\LICENSE.txt
+          Compress-Archive $portable "dist\TorrentWave-$version-windows-x64.zip"
+      - name: Testar o app instalado
+        shell: pwsh
+        run: tool/smoke_test_windows.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: capturas-windows
+          path: build/capturas/*.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: 28.2.13676358
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Instalar o NDK
+        run: |
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$sdk" --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - id: libtorrent
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            third_party/libtorrent_dart/binaries/android/*/arm64-v8a
+            third_party/libtorrent_dart/binaries/android/*/x86_64
+          key: libtorrent-android-${{ env.NDK_VERSION }}-${{ hashFiles('tool/build_libtorrent_android.sh') }}
+      - name: Compilar o libtorrent com páginas de 16 KB
+        if: steps.libtorrent.outputs.cache-hit != 'true'
+        env:
+          JOBS: 4
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          tool/build_libtorrent_android.sh
+      - run: flutter pub get --enforce-lockfile
+      # Só as tags recebem a chave de publicação; o resto sai com a de depuração.
+      - name: Preparar a chave de publicação
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Faltam os segredos ANDROID_KEYSTORE_BASE64 e ANDROID_KEYSTORE_PASSWORD."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/torrentwave.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/torrentwave.jks"
+            echo "keyAlias=torrentwave"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > android/key.properties
+      - run: flutter build apk --release
+      - run: flutter build appbundle --release
+      - name: Conferir o binário do libtorrent
+        working-directory: third_party/libtorrent_dart
+        run: sha256sum --check --ignore-missing binaries.sha256
+      - name: Juntar os arquivos
+        run: |
+          version=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)
+          suffix=
+          [ -f android/key.properties ] || suffix=-teste
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/TorrentWave-$version-android$suffix.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "dist/TorrentWave-$version-android$suffix.aab"
+      - name: Apagar a chave
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/torrentwave.jks"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [linux, windows, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+      - name: Criar o rascunho da Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir release
+          # O .aab só interessa à Play Store.
+          find files/linux files/windows files/android -type f ! -name '*.aab' -exec cp {} release/ \;
+          (cd release && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --draft --generate-notes --title "TorrentWave ${GITHUB_REF_NAME#v}" release/*

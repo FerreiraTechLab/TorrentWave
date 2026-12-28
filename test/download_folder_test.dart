@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:torrentwave/platform/download_folder.dart';
 import 'package:torrentwave/ui/format.dart';
 
@@ -12,7 +13,7 @@ void main() {
     final blocked = File('${dir.path}/arquivo')..createSync();
     expect(
       firstUsableFolder([blocked.path, dir.path]),
-      '${dir.path}/TorrentWave',
+      p.join(dir.path, 'TorrentWave'),
     );
     expect(Directory('${dir.path}/TorrentWave').existsSync(), isTrue);
     expect(

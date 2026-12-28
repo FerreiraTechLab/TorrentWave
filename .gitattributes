@@ -1,0 +1,3 @@
+# Scripts e listas de hashes são lidos por ferramentas Unix, até no Windows.
+*.sh text eol=lf
+*.sha256 text eol=lf

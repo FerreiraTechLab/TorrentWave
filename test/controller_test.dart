@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:torrentwave/data/session_store.dart';
 import 'package:torrentwave/engine/torrent_engine.dart';
 import 'package:torrentwave/state/torrent_controller.dart';
@@ -86,7 +87,7 @@ void main() {
       ..refresh();
     expect(c.store.loadResume('abc'), isNotNull);
     expect(finished, [
-      ['/downloads/arquivo1.iso'],
+      [p.join('/downloads', 'arquivo1.iso')],
     ]);
   });
 

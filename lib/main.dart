@@ -65,6 +65,7 @@ class _TorrentWaveAppState extends State<TorrentWaveApp> {
     if (const {
       TargetPlatform.android,
       TargetPlatform.linux,
+      TargetPlatform.windows,
     }.contains(defaultTargetPlatform)) {
       // Só depois do primeiro quadro existe onde mostrar o diálogo.
       WidgetsBinding.instance.addPostFrameCallback(

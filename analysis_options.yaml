@@ -6,3 +6,4 @@ analyzer:
     - android/**
     - linux/**
     - third_party/**
+    - windows/**

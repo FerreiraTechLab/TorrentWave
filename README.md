@@ -1,12 +1,12 @@
 # TorrentWave
 
-Cliente BitTorrent em Flutter para celular e PC. Plataformas atuais: Linux e Android.
+Cliente BitTorrent em Flutter para celular e PC. Plataformas atuais: Linux, Windows e Android.
 
 ## O que já faz
 
 - Adiciona torrents por link magnet ou arquivo `.torrent`
 - No Android 11 ou mais novo, salva em `Download/TorrentWave`, visível para os outros apps
-- Abre links magnet do navegador e arquivos `.torrent` (no Linux, depois de instalar)
+- Abre links magnet do navegador e arquivos `.torrent` (no PC, depois de instalar)
 - Mostra progresso, velocidade, peers e tempo restante
 - Pausa, retoma e remove (com ou sem os arquivos)
 - Escolhe quais arquivos baixar
@@ -60,6 +60,45 @@ Store. É só uma vez por máquina e requer o NDK 28 ou mais novo:
 ```sh
 tool/build_libtorrent_android.sh
 ```
+
+### Assinatura do Android
+
+O release usa a chave indicada em `android/key.properties`, que fica fora do Git
+(`storeFile`, `storePassword`, `keyAlias` e `keyPassword`). Sem esse arquivo, o app
+compila com a chave de depuração: serve para testar, não para distribuir.
+
+```sh
+flutter build apk --release         # para instalar direto
+flutter build appbundle --release   # para a Play Store
+```
+
+O `appbundle` precisa do Android SDK Command-line Tools. Sem ele, o Flutter gera o
+arquivo, mas termina com "failed to strip debug symbols".
+
+### Windows
+
+Requer o Visual Studio com "Desenvolvimento para desktop com C++" e, para o
+instalador, o Inno Setup 6:
+
+```sh
+flutter build windows --release
+iscc /DAppVersion=0.1.0 windows\installer\torrentwave.iss
+```
+
+### Publicar uma versão
+
+O GitHub Actions ([build.yml](.github/workflows/build.yml)) testa e gera os pacotes
+de Windows, Linux e Android a cada push na `main`; eles ficam em Artifacts, na página
+da execução. Para publicar, aumente a `version` do `pubspec.yaml` e envie a tag:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Isso cria um rascunho de Release para revisar e publicar. A tag exige os segredos
+`ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD` no repositório; sem tag, o APK
+sai com a chave de depuração.
 
 ## Organização
 
